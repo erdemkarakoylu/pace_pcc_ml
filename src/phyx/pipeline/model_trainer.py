@@ -28,7 +28,7 @@ class XGBoostTrainer:
         """Fit with a quick internal holdout for sanity (no eval_set to avoid 2D y issues)."""
         Xtr, Xva, ytr, yva = train_test_split(X_train, y_train, test_size=val_size, random_state=seed)
         est = self._build()
-        logger.info("Fitting (quick val) on %d rows, %d features → %d targets", Xtr.shape[0], Xtr.shape[1], ytr.shape[1])
+        logger.info("Fitting (quick val) on {Xtr.shape[0]} rows, {Xtr.shape[1]} features → {ytr.shape[1]} targets")
         est.fit(Xtr, ytr)
         rmse = float(np.sqrt(mean_squared_error(yva, est.predict(Xva))))
         logger.info("Quick validation RMSE: %.4f", rmse)
