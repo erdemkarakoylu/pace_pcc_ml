@@ -11,5 +11,8 @@ litterature
 README_files/
 *.pyc
 test_results.txt
-.gitignore
 notebooks/artifacts/
+*.csv
+*.xlsx
+Notes.rtf
+settings.json
