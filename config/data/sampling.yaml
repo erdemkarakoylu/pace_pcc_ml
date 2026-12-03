@@ -1,0 +1,29 @@
+# Sampling settings. Pass 1 (pool) = session 01; clustering/caps (pass 2) = session 02; extraction (pass 3) = session 03.
+
+split:
+  train_years: [1998, 2018]             # inclusive
+  test_years: [2019, 2021]              # inclusive; TENTATIVE pending A7 (forcing), A8 (assimilation)
+  test_status: tentative
+  # Leakage rule 1: the readers refuse to open test-year files unless called with allow_test=True
+  # (sessions 03 extraction and 05 evaluation only).
+  guard_test_years: true
+
+pool:                                   # pass 1
+  start: "1998-01-01"
+  end: "2018-12-31"
+  day_stride: 8                         # pd.date_range(start, end)[::8]; continuous across years, ≈960 days
+  spatial_stride: 1                     # all ocean cells; revisit after the 1998-01 test (e.g. 2 = every other cell)
+  bandset: pace_10nm_340_720            # 39 bands, 340–720 nm, 10 nm
+  nobm_columns: [t, s, h]
+  target: phy                           # all six components, one column each (phy_dia, …, phy_pha)
+  id_columns: [date, i, j, lat, lon]
+  dtype: float32
+  store_raw: true                       # no floor, no clipping (A5 applied later)
+  local_dir: /data/pcc/interim/pool/
+  partition_by: [year, month]
+  file_unit: day                        # one parquet file per day → resumable (skip existing)
+  s3_copy: s3://mio-water-entero-data/shared/pcc/erdemk/pool/
+  workers: 8                            # ≈150 MB per worker-day; 16 vCPU / 30 GB, no swap
+
+# clustering:                           # session 02
+# extraction:                           # session 03
