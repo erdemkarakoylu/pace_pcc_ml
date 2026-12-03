@@ -1,0 +1,43 @@
+# OASIM Rrs input, 1998–2021 NOBM–OASIM run (Cecile Rousseaux).
+# Facts: claude/qa_nobm_oasim.md §1–3, §6 (docs/qa_nobm_oasim.md in the repo).
+
+source:
+  s3_prefix: s3://mio-water-entero-data/shared/pcc/oasim/
+  file_pattern: "rrs{yyyymm}.nc"        # 1998-01 … 2021-12, 288 files
+  n_files: 288
+
+variable:
+  name: rrs
+  units: sr-1
+  status: confirmed                     # QA §6 (magnitude and spectral shape; not nLw)
+  source: "QA session 00"
+  dtype: float32
+  fill: nan                             # no _FillValue attribute; missing = NaN
+
+grid:
+  dims: [date, lon, lat, wavelength]    # NB: (lon, lat) order, not (lat, lon)
+  shape: {lon: 288, lat: 234, wavelength: 501}
+  lon: {first: 0.0, last: 358.75, step: 1.25}    # 0–360 convention
+  lat: {first: -84.0, last: 70.74, n: 234}       # south → north, ≈0.664° steps
+  wavelength: {first: 250, last: 750, step: 1}   # nm, int32
+  index_convention: "i = lon index, j = lat index (everywhere)"
+  ocean_cells_expected: 40697           # 1998-01-01; land + outside domain ≈ 40%
+
+read:
+  engine: h5netcdf
+  block_size: 1048576                   # 2**20
+  cache_type: readahead
+  strategy: whole_day                   # ≈135 MB/day; select bands in memory, never lazily
+  bytes_per_day: 135053568
+
+bands:
+  pool_bandset: pace_10nm_340_720       # src/phyx/config/bandsets.yaml; 39 bands
+  extraction_range_nm: [340, 720]       # pass 3 (session 03); 750 still undecided
+
+qa:
+  # PLACEHOLDER limits: set from Jan 1998 (Rrs(443) ≈ 0.001–0.0125) with wide margins.
+  # Refine after the 1998-01 test month; record the change in brief 02 §1.
+  rrs_min: -1.0e-4                      # flag below (simulated Rrs shouldn't go negative)
+  rrs_max: 0.05                         # flag above
+  red_tail_nm: [700, 750]
+  red_tail_max_median: 1.0e-3           # median Rrs over 700–750 nm should be ≈ 0
