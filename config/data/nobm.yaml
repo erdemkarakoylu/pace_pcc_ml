@@ -1,0 +1,156 @@
+# NOBM surface outputs, 1998–2021 NOBM–OASIM run (Cecile Rousseaux).
+# Facts: claude/qa_nobm_oasim.md (docs/qa_nobm_oasim.md in the repo).
+# Assumption IDs (A1–A13): claude/open_items_tracker.md, working-assumptions table.
+#
+# Per variable:
+#   units       ASCII unit string, or null if unknown
+#   status      confirmed | provisional | unknown
+#               the pipeline warns (once per run per variable) when a variable it reads isn't confirmed
+#   source      where the units come from
+#   assumption  list of assumption IDs this variable depends on (recorded in run manifests)
+#   role        target | input_candidate | excluded_target_derived | unused
+#               excluded_target_derived = never a model input (leakage rule 3)
+#   qa          {min, max}: flag values outside. null = no limit yet.
+#               PLACEHOLDER: Jan 1998 ranges (QA §4) with wide margins for other seasons.
+#               Refine after the 1998-01 test month.
+
+source:
+  s3_prefix: s3://mio-water-entero-data/shared/pcc/nobm/
+  file_pattern: "nobm{yyyymm}.nc"
+  n_files: 288
+
+grid:
+  dims_2d: [date, lon, lat]
+  dims_3d: [date, lon, lat, component]
+  # lon/lat in the file are INDICES (0–287, 0–233); take coordinates from the Rrs file.
+  coords_from: oasim
+  fill: nan
+read: {
+  engine: h5netcdf, block_size: 1048576, cache_type: readahead, strategy: whole_day
+  }
+
+components: [dia, chl, cya, coc, din, pha]
+
+variables:
+  # ---- targets -------------------------------------------------------------
+  phy:
+    dims: 3d
+    role: target
+    assumption: [A5]                    # ~1e-33 floor values = model fill for zero (not applied in pool; raw stored)
+    qa: {min: 0.0, max: 50.0}
+    components:
+      dia: {units: mg chl m-3, status: confirmed,   source: "Cecile code list"}
+      chl: {units: mg chl m-3, status: confirmed,   source: "Cecile code list"}
+      cya: {units: mg chl m-3, status: confirmed,   source: "Cecile code list"}
+      coc: {units: mg chl m-3, status: confirmed,   source: "Cecile code list"}
+      din: {units: mg chl m-3, status: provisional, source: "Susanne, from memory (2026-11-20)", assumption: [A13]}
+      pha: {units: mg chl m-3, status: provisional, source: "Susanne, from memory (2026-11-20)", assumption: [A13]}
+
+  # ---- input candidates ----------------------------------------------------
+  t: {dims: 2d, role: input_candidate, units: degC, status: provisional, source: "value range", assumption: [A1], qa: {min: -2.5, max: 35.0}}
+  s: {
+    dims: 2d, role: input_candidate, units: psu,  
+    status: provisional, source: "value range", assumption: [A2], 
+    qa: {min: 25.0, max: 42.0}
+    }
+  h: {
+    dims: 2d,
+    role: input_candidate,
+    units: m,
+    status: provisional,
+    source: "value range; MLD criterion unknown",
+    assumption: [A3, A4],
+    qa: {min: 5.0, max: 200.0}          # values exactly at 5 and 200 are expected (A4): not errors
+    }
+  # ---- target-derived: read for QA only, never inputs ----------------------
+  tot: {
+    dims: 2d, role: excluded_target_derived, units: mg chl m-3,  
+    status: confirmed, source: "derived: sum of phy (QA §4)", 
+    qa: {min: 0.0, max: 50.0}
+    }
+  pp:  {
+    dims: 3d, role: excluded_target_derived, units: mgC m-2 d-1, 
+    status: confirmed, source: "Cecile; Ian (daily values)", 
+    qa: {min: 0.0, max: null}
+    }
+  tpp: {
+    dims: 2d, role: excluded_target_derived, units: mgC m-2 d-1, 
+    status: confirmed, source: "Cecile; Ian (daily values)", qa: {min: 0.0, max: 10000.0}
+    }
+  pic: {
+    dims: 2d, role: excluded_target_derived, units: ugC L-1, 
+    status: confirmed, source: "Cecile",            
+    qa: {min: 0.0, max: null}
+    }
+  zoo: {
+    dims: 2d, role: excluded_target_derived, units: mg chl m-3,  
+    status: confirmed, source: "Cecile code list",  qa: {min: 0.0, max: null}
+    }
+  dtc: {
+    dims: 2d, role: excluded_target_derived, units: ugC L-1,     
+    status: confirmed, source: "Cecile code list (N/C detritus)", 
+    qa: {min: 0.0, max: null}
+    }
+
+  # ---- unused (read only for QA) -------------------------------------------
+  rno: {
+    dims: 2d, role: unused, units: uM,    
+    status: confirmed,   
+    source: "Cecile code list", 
+    qa: {min: 0.0, max: null}
+    }
+  rnh: {
+    dims: 2d, role: unused, units: uM,    
+    status: confirmed,   
+    source: "Cecile code list", 
+    qa: {min: 0.0, max: null}
+    }
+  sil: {
+    dims: 2d, role: unused, units: uM,    
+    status: confirmed,   
+    source: "Cecile code list", 
+    qa: {min: 0.0, max: null}
+    }
+  irn: {
+    dims: 2d, role: unused, units: nM,    
+    status: confirmed,   
+    source: "Cecile code list", 
+    qa: {min: 0.0, max: null}
+    }
+  dic: {
+    dims: 2d, role: unused, units: uM,    
+    status: confirmed,   
+    source: "Cecile code list", 
+    qa: {min: 1500.0, max: 2600.0}
+    }
+  pco: {
+    dims: 2d, role: unused, units: uatm,  
+    status: confirmed,   
+    source: "Cecile code list", assumption: [A6], 
+    qa: {min: 0.0, max: 2500.0}}
+  alk: {
+    dims: 2d, role: unused, units: uM,    
+    status: provisional, source: "value range (like dic)", assumption: [A12], 
+    qa: {min: 1500.0, max: 3000.0}}
+  doc: {
+    dims: 2d, role: unused, units: uM,    
+    status: provisional, source: "code list; value range", assumption: [A9],  
+    qa: {min: 0.0, max: null}
+    }
+  cdc: {
+    dims: 2d, role: unused, units: null,  
+    status: unknown,     
+    source: "Cecile list says m-1; implausible (values 0.5–70)", 
+    assumption: [A10], qa: {min: 0.0, max: null}
+    }
+  fco: {
+    dims: 2d, role: unused, units: null,  
+    status: unknown,     
+    source: "CO2 flux; sign convention unknown", assumption: [A11], 
+    qa: {min: -20.0, max: 20.0}
+    }
+
+consistency_checks:
+  tot_equals_sum_phy: {rtol: 1.0e-6}    # QA §8.5; exact in Jan 1998
+  tpp_equals_sum_pp:  {rtol: 1.0e-4}    # QA §8.6; not yet checked; tolerance provisional
+  month_boundary_step_factor: 5.0       # QA §8.7: flag if boundary step > 5× within-month median daily change
