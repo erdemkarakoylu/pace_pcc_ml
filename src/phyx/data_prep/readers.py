@@ -165,6 +165,8 @@ def read_day(
         _check_dims(ds[var], RRS_DIMS, f"rrs {yyyymm}")
         wl_all = ds["wavelength"].values.astype(int)
         slab = ds[var].isel(date=day_index).values          # (lon, lat, 501), ≈135 MB
+        # QA on the full spectrum before the unused bands are dropped (no extra reads)
+        full_stats = rrs_full_spectrum_stats(slab, wl_all, cfg["oasim"]["qa"])
         if bands_nm is None:
             rrs, wl = slab, wl_all
         else:
@@ -178,11 +180,28 @@ def read_day(
             "rrs_n_days": int(ds.sizes["date"]),
             "rrs_shape": {d: int(ds.sizes[d]) for d in ("lon", "lat", "wavelength")},
             "rrs_wavelength_range": (int(wl_all[0]), int(wl_all[-1])),
+            "rrs_full": full_stats,
         }
         lon = ds["lon"].values.astype(np.float32)
         lat = ds["lat"].values.astype(np.float32)
 
     # --- NOBM: small (≈8 MB/day), read every requested variable -----------
+    nobm, nobm_meta = read_nobm_day(fs, yyyymm, day_index, cfg, nobm_vars, allow_test)
+    meta.update(nobm_meta)
+
+    return Day(date, yyyymm, day_index, lon, lat, wl, rrs.astype(np.float32, copy=False), nobm, meta)
+
+
+def read_nobm_day(
+    fs,
+    yyyymm: str,
+    day_index: int,
+    cfg: dict,
+    nobm_vars: Sequence[str] | None = None,
+    allow_test: bool = False,
+) -> tuple[dict[str, np.ndarray], dict]:
+    """Read one day of NOBM only (≈8 MB). Used by read_day and by the
+    month-boundary continuity check. Returns (arrays, file-level meta)."""
     names = list(nobm_vars) if nobm_vars is not None else list(cfg["nobm"]["variables"])
     nobm: dict[str, np.ndarray] = {}
     with open_month(fs, "nobm", yyyymm, cfg, allow_test) as ds:
@@ -190,14 +209,40 @@ def read_day(
             expected = NOBM_DIMS_3D if ds[v].ndim == 4 else NOBM_DIMS_2D
             _check_dims(ds[v], expected, f"nobm {v} {yyyymm}")
             nobm[v] = ds[v].isel(date=day_index).values.astype(np.float32, copy=False)
-        meta["nobm_n_days"] = int(ds.sizes["date"])
-        meta["nobm_shape"] = {d: int(ds.sizes[d]) for d in ("lon", "lat")}
+        meta = {
+            "nobm_n_days": int(ds.sizes["date"]),
+            "nobm_shape": {d: int(ds.sizes[d]) for d in ("lon", "lat")},
+        }
         if "component" in ds.coords or "component" in ds.variables:
             meta["nobm_components"] = [
                 c.decode() if isinstance(c, bytes) else str(c) for c in ds["component"].values
             ]
+    return nobm, meta
 
-    return Day(date, yyyymm, day_index, lon, lat, wl, rrs.astype(np.float32, copy=False), nobm, meta)
+
+def rrs_full_spectrum_stats(slab: np.ndarray, wl_all: np.ndarray, qa_cfg: dict) -> dict:
+    """Summary of one day's full 250–750 nm Rrs over ocean pixels, computed
+    before band selection so QA covers the bands the pool drops.
+
+    ocean pixel = finite at one wavelength at least."""
+    finite = np.isfinite(slab)                              # (lon, lat, 501) bool, ≈34 MB
+    ocean = finite.any(axis=-1)
+    vals = slab[ocean]                                       # (n_ocean, 501)
+    fin = finite[ocean]
+    v = vals[fin]
+    lo, hi = qa_cfg["red_tail_nm"]
+    tail = (wl_all >= lo) & (wl_all <= hi)
+    tail_vals = vals[:, tail]
+    return {
+        "ocean_pixels": int(ocean.sum()),
+        "partial_nan_pixels": int((~fin.all(axis=1)).sum()),   # ocean pixels with any NaN band
+        "min": float(v.min()) if v.size else float("nan"),
+        "max": float(v.max()) if v.size else float("nan"),
+        "n_below_min": int((v < qa_cfg["rrs_min"]).sum()),
+        "n_above_max": int((v > qa_cfg["rrs_max"]).sum()),
+        "n_near_fill": int((np.abs(v) > 1e30).sum()),
+        "red_tail_median": float(np.nanmedian(tail_vals)) if tail_vals.size else float("nan"),
+    }
 
 
 # --------------------------------------------------------------------------
