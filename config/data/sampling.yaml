@@ -19,7 +19,7 @@ pool:                                   # pass 1
   id_columns: [date, i, j, lat, lon]
   dtype: float32
   store_raw: true                       # no floor, no clipping (A5 applied later)
-  local_dir: /data/pcc/interim/pool/
+  local_dir: /home/ssm-user/pcc/interim/pool/
   partition_by: [year, month]
   file_unit: day                        # one parquet file per day → resumable (skip existing)
   s3_copy: s3://mio-water-entero-data/shared/pcc/erdemk/pool/
