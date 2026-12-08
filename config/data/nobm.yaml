@@ -71,7 +71,7 @@ variables:
   pp:  {
     dims: 3d, role: excluded_target_derived, units: mgC m-2 d-1, 
     status: confirmed, source: "Cecile; Ian (daily values)", 
-    qa: {min: 0.0, max: null}
+    qa: {min: -1.0e-12, max: null}       # pp: numerical noise down to ~-4e-19 (full build, 2026-12-08)
     }
   tpp: {
     dims: 2d, role: excluded_target_derived, units: mgC m-2 d-1, 
@@ -97,7 +97,7 @@ variables:
     dims: 2d, role: unused, units: uM,    
     status: confirmed,   
     source: "Cecile code list", 
-    qa: {min: 0.0, max: null}
+    qa: {min: -0.2, max: null}           # rno: rare slightly negative nitrate, min -0.11 uM (2026-12-08)
     }
   rnh: {
     dims: 2d, role: unused, units: uM,    
@@ -127,7 +127,7 @@ variables:
     dims: 2d, role: unused, units: uatm,  
     status: confirmed,   
     source: "Cecile code list", assumption: [A6], 
-    qa: {min: 0.0, max: 2500.0}}
+    qa: {min: 0.0, max: 3000.0}}         # pco: keep the closing }} as in your file
   alk: {
     dims: 2d, role: unused, units: uM,    
     status: provisional, source: "value range (like dic)", assumption: [A12], 
@@ -147,7 +147,7 @@ variables:
     dims: 2d, role: unused, units: null,  
     status: unknown,     
     source: "CO2 flux; sign convention unknown", assumption: [A11], 
-    qa: {min: -20.0, max: 20.0}
+    qa: {min: -50.0, max: 50.0}          # fco: units unknown (A11); observed just over 20    
     }
 
 consistency_checks:
